@@ -86,6 +86,14 @@ export function formatQuantity(i: Ingredient, factor = 1): string {
   return parts.join(' ')
 }
 
+export const countText = (n: number) => `${n} ${n === 1 ? 'Zutat' : 'Zutaten'}`
+
+/** Positionen der ausgewählten Zutaten (alle außer den abgewählten); null, wenn alle ausgewählt sind. */
+export function selection(ingredients: Ingredient[], excluded: Set<number>): number[] | null {
+  const selected = ingredients.map((_, i) => i).filter((i) => !excluded.has(i))
+  return selected.length === ingredients.length ? null : selected
+}
+
 export function formatIngredient(i: Ingredient): string {
   const q = formatQuantity(i)
   return q ? `${q} ${i.name}` : i.name

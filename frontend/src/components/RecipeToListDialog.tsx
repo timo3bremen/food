@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, type ListSummary, type RecipeSummary } from '../api'
+import { api, type ListSummary, type Recipe, type RecipeSummary } from '../api'
+import { countText, selection } from '../ingredients'
+import { IngredientPicker } from './IngredientPicker'
 import { Modal } from './Modal'
 
 interface Props {
@@ -22,6 +24,10 @@ export function RecipeToListDialog({ listId, recipeId, servings, ingredients, on
   const [selectedList, setSelectedList] = useState<number | null>(listId ?? null)
   const [selectedRecipe, setSelectedRecipe] = useState<number | null>(recipeId ?? null)
   const [portions, setPortions] = useState(servings ? String(servings) : '')
+  /** Vollständiges Rezept (mit Zutaten), nur beim Aufruf von der Liste aus. */
+  const [detail, setDetail] = useState<Recipe | null>(null)
+  /** Abgewählte Zutaten (Positionen im Rezept). */
+  const [excluded, setExcluded] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -36,7 +42,30 @@ export function RecipeToListDialog({ listId, recipeId, servings, ingredients, on
     }, (e: Error) => setError(e.message))
   }, [])
 
+  // Aufruf von der Liste aus: Zutaten des gewählten Rezepts laden, damit man einzelne auswählen kann.
+  // (Vom Rezept aus ist die Auswahl schon auf der Rezeptseite getroffen.)
+  useEffect(() => {
+    if (recipeId != null || selectedRecipe == null) return
+    let current = true
+    api.recipe(selectedRecipe).then(
+      (r) => {
+        if (!current) return
+        setDetail(r)
+        setExcluded(new Set())
+      },
+      (e: Error) => current && setError(e.message),
+    )
+    return () => {
+      current = false
+    }
+  }, [recipeId, selectedRecipe])
+
   const recipe = recipes?.find((r) => r.id === selectedRecipe)
+  const shownDetail = detail?.id === selectedRecipe ? detail : null
+  const n = Number(portions)
+  const chosenServings = portions && n > 0 ? Math.round(n) : null
+  const factor = shownDetail?.servings && chosenServings ? chosenServings / shownDetail.servings : 1
+  const selectedCount = shownDetail ? shownDetail.ingredients.length - excluded.size : null
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -44,9 +73,8 @@ export function RecipeToListDialog({ listId, recipeId, servings, ingredients, on
     setBusy(true)
     setError(null)
     try {
-      const n = Number(portions)
-      await api.addRecipeToList(selectedList, selectedRecipe, portions && n > 0 ? Math.round(n) : null,
-        selectedRecipe === recipeId ? (ingredients ?? null) : null)
+      const chosen = recipeId != null ? (ingredients ?? null) : shownDetail ? selection(shownDetail.ingredients, excluded) : null
+      await api.addRecipeToList(selectedList, selectedRecipe, chosenServings, chosen)
       onDone(selectedList)
     } catch (err) {
       setError((err as Error).message)
@@ -99,6 +127,14 @@ export function RecipeToListDialog({ listId, recipeId, servings, ingredients, on
               onChange={(e) => setPortions(e.target.value)} />
           </label>
         )}
+        {shownDetail && shownDetail.ingredients.length > 0 && (
+          <div className="field">
+            <span>Zutaten</span>
+            <IngredientPicker ingredients={shownDetail.ingredients} factor={factor} excluded={excluded}
+              onChange={setExcluded} />
+          </div>
+        )}
+        {shownDetail?.ingredients.length === 0 && <p className="muted">Das Rezept hat keine Zutaten.</p>}
         {error && <p className="error">{error}</p>}
         <div className="form__actions">
           <button type="button" className="button" onClick={onClose}>
@@ -107,9 +143,11 @@ export function RecipeToListDialog({ listId, recipeId, servings, ingredients, on
           <button
             type="submit"
             className="button button--primary"
-            disabled={busy || selectedList == null || selectedRecipe == null}
+            disabled={busy || selectedList == null || selectedRecipe == null || selectedCount === 0}
           >
-            Hinzufügen
+            {selectedCount == null || selectedCount === shownDetail?.ingredients.length
+              ? 'Hinzufügen'
+              : `${countText(selectedCount)} hinzufügen`}
           </button>
         </div>
       </form>

@@ -1,20 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
+import { IngredientPicker } from '../components/IngredientPicker'
+import { RecipeSteps } from '../components/RecipeSteps'
 import { RecipeToListDialog } from '../components/RecipeToListDialog'
-import { formatQuantity } from '../ingredients'
+import { countText, selection } from '../ingredients'
 import { useLiveEvents } from '../live'
 import { clearDraft, hasDraft } from '../recipeDraft'
 import { useLoad } from '../useLoad'
-
-/** Schritte: getrennt durch Leerzeilen, sonst eine Zeile pro Schritt. */
-function steps(instructions: string): string[] {
-  const separator = /\n\s*\n/.test(instructions) ? /\n\s*\n/ : /\n/
-  return instructions
-    .split(separator)
-    .map((s) => s.trim())
-    .filter(Boolean)
-}
 
 export function RecipePage() {
   const id = Number(useParams().id)
@@ -62,17 +55,8 @@ export function RecipePage() {
   const factor = recipe.servings && servings ? servings / recipe.servings : 1
 
   const excluded = deselected?.version === recipe.updatedAt ? deselected.indexes : new Set<number>()
-  const selected = recipe.ingredients.map((_, i) => i).filter((i) => !excluded.has(i))
-  const allSelected = selected.length === recipe.ingredients.length
-  const setExcluded = (indexes: Set<number>) => setDeselected({ version: recipe.updatedAt, indexes })
-  const countText = (n: number) => `${n} ${n === 1 ? 'Zutat' : 'Zutaten'}`
-
-  function toggle(i: number) {
-    const next = new Set(excluded)
-    if (next.has(i)) next.delete(i)
-    else next.add(i)
-    setExcluded(next)
-  }
+  const selected = selection(recipe.ingredients, excluded)
+  const selectedCount = recipe.ingredients.length - excluded.size
 
   return (
     <article className="recipe">
@@ -130,27 +114,11 @@ export function RecipePage() {
           <p className="muted">Keine Zutaten eingetragen.</p>
         ) : (
           <>
-            <p className="muted ingredients__hint">
-              Auswählen, was auf die Einkaufsliste soll.{' '}
-              <button type="button" className="link-button"
-                onClick={() => setExcluded(allSelected ? new Set(recipe.ingredients.map((_, i) => i)) : new Set())}>
-                {allSelected ? 'Keine auswählen' : 'Alle auswählen'}
-              </button>
-            </p>
-            <ul className="ingredients ingredients--selectable">
-              {recipe.ingredients.map((ing, i) => (
-                <li key={i}>
-                  <label className={excluded.has(i) ? 'ingredients__row ingredients__row--off' : 'ingredients__row'}>
-                    <input type="checkbox" checked={!excluded.has(i)} onChange={() => toggle(i)} />
-                    <span className="ingredients__qty">{formatQuantity(ing, factor)}</span>
-                    <span>{ing.name}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="button button--primary section-action" disabled={selected.length === 0}
+            <IngredientPicker ingredients={recipe.ingredients} factor={factor} excluded={excluded}
+              onChange={(indexes) => setDeselected({ version: recipe.updatedAt, indexes })} />
+            <button type="button" className="button button--primary section-action" disabled={selectedCount === 0}
               onClick={() => setToList(true)}>
-              🛒 {allSelected ? 'Alle Zutaten' : countText(selected.length)} auf die Einkaufsliste
+              🛒 {selected == null ? 'Alle Zutaten' : countText(selectedCount)} auf die Einkaufsliste
             </button>
           </>
         )}
@@ -161,16 +129,7 @@ export function RecipePage() {
         )}
       </section>
 
-      {recipe.instructions && (
-        <section className="section">
-          <h2>Zubereitung</h2>
-          <ol className="steps">
-            {steps(recipe.instructions).map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ol>
-        </section>
-      )}
+      {recipe.instructions?.trim() && <RecipeSteps key={id} recipeId={id} instructions={recipe.instructions} />}
 
       {recipe.sourceUrl && (
         <p className="section muted">
@@ -189,11 +148,11 @@ export function RecipePage() {
         <RecipeToListDialog
           recipeId={id}
           servings={servings}
-          ingredients={allSelected ? null : selected}
+          ingredients={selected}
           onClose={() => setToList(false)}
           onDone={(listId) => {
             setToList(false)
-            setNotice({ text: `${countText(selected.length)} hinzugefügt.`, listId })
+            setNotice({ text: `${countText(selectedCount)} hinzugefügt.`, listId })
           }}
         />
       )}
