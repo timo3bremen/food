@@ -179,8 +179,12 @@ export const api = {
     request<ShoppingList>(`/api/lists/${id}`, { method: 'PUT', body: json({ name }) }),
   deleteList: (id: number) => request<void>(`/api/lists/${id}`, { method: 'DELETE' }),
   clearChecked: (id: number) => request<ShoppingList>(`/api/lists/${id}/clear-checked`, { method: 'POST' }),
-  addRecipeToList: (listId: number, recipeId: number, servings: number | null) =>
-    request<ShoppingList>(`/api/lists/${listId}/recipes`, { method: 'POST', body: json({ recipeId, servings }) }),
+  /** ingredients: Positionen der gewünschten Zutaten im Rezept; null = alle. */
+  addRecipeToList: (listId: number, recipeId: number, servings: number | null, ingredients: number[] | null = null) =>
+    request<ShoppingList>(`/api/lists/${listId}/recipes`, {
+      method: 'POST',
+      body: json({ recipeId, servings, ingredients }),
+    }),
 
   addItem: (listId: number, name: string, quantity: string | null) =>
     request<Item>(`/api/lists/${listId}/items`, { method: 'POST', body: json({ name, quantity }) }),

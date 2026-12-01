@@ -4,6 +4,7 @@ import { api, type Recipe } from '../api'
 import { useAuth } from '../auth'
 import { formatIngredient, parseIngredients } from '../ingredients'
 import { useLiveEvents } from '../live'
+import { clearDraft, loadDraft, saveDraft } from '../recipeDraft'
 
 interface FormState {
   name: string
@@ -37,6 +38,8 @@ function toForm(r: Recipe): FormState {
   }
 }
 
+const sameForm = (a: FormState, b: FormState) => JSON.stringify(a) === JSON.stringify(b)
+
 function toNumber(s: string): number | null {
   const n = Number(s)
   return s.trim() && Number.isFinite(n) && n >= 0 ? Math.round(n) : null
@@ -46,17 +49,61 @@ function toNumber(s: string): number | null {
 export function RecipeEditPage() {
   const params = useParams()
   const id = params.id ? Number(params.id) : null
+  // Eigener Zustand je Rezept, auch wenn React Router die Komponente zwischen den Routen wiederverwendet.
+  return <RecipeEditForm key={id ?? 'new'} id={id} />
+}
+
+function RecipeEditForm({ id }: { id: number | null }) {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const [form, setForm] = useState<FormState | null>(id == null ? EMPTY : null)
+  /** Stand vom Server (bzw. leer bei neuem Rezept), um Änderungen zu erkennen. */
+  const [original, setOriginal] = useState<FormState | null>(id == null ? EMPTY : null)
+  const [form, setForm] = useState<FormState | null>(() => (id == null ? (loadDraft<FormState>(null)?.form ?? EMPTY) : null))
+  /** Zeitpunkt des wiederhergestellten Entwurfs. */
+  const [restoredAt, setRestoredAt] = useState<string | null>(() => (id == null ? (loadDraft(null)?.savedAt ?? null) : null))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [changedBy, setChangedBy] = useState<string | null>(null)
 
   useEffect(() => {
     if (id == null) return
-    api.recipe(id).then((r) => setForm(toForm(r)), (e: Error) => setError(e.message))
+    api.recipe(id).then(
+      (r) => {
+        const server = toForm(r)
+        const draft = loadDraft<FormState>(id)
+        setOriginal(server)
+        if (draft && !sameForm(draft.form, server)) {
+          setForm(draft.form)
+          setRestoredAt(draft.savedAt)
+        } else {
+          setForm(server)
+        }
+      },
+      (e: Error) => setError(e.message),
+    )
   }, [id])
+
+  const dirty = form != null && original != null && !sameForm(form, original)
+
+  // Jede Eingabe sofort als Entwurf sichern: versehentliches Wegklicken, Neuladen oder ein vom Handy
+  // beendeter Tab kosten so keine Arbeit. Beim nächsten Öffnen wird der Entwurf wiederhergestellt.
+  useEffect(() => {
+    if (!form || !original) return
+    if (dirty) saveDraft(id, form)
+    else clearDraft(id)
+  }, [form, original, dirty, id])
+
+  function discardDraft() {
+    clearDraft(id)
+    setForm(original)
+    setRestoredAt(null)
+  }
+
+  function cancel() {
+    if (dirty && !window.confirm('Änderungen verwerfen?')) return
+    clearDraft(id)
+    navigate(back)
+  }
 
   // Nicht automatisch neu laden (würde die Eingaben überschreiben), nur Bescheid geben.
   useLiveEvents((e) => {
@@ -82,6 +129,7 @@ export function RecipeEditPage() {
     }
     try {
       const saved = id == null ? await api.createRecipe(input) : await api.updateRecipe(id, input)
+      clearDraft(id)
       navigate(`/recipes/${saved.id}`, { replace: true })
     } catch (err) {
       setError((err as Error).message)
@@ -101,6 +149,16 @@ export function RecipeEditPage() {
         ← Zurück
       </Link>
       <h1 className="page-title">{id == null ? 'Neues Rezept' : 'Rezept bearbeiten'}</h1>
+
+      {restoredAt && dirty && (
+        <p className="notice">
+          Nicht gespeicherte Änderungen vom {new Date(restoredAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}{' '}
+          wiederhergestellt.{' '}
+          <button type="button" className="link-button" onClick={discardDraft}>
+            Verwerfen
+          </button>
+        </p>
+      )}
 
       {changedBy && (
         <p className="notice">
@@ -148,9 +206,9 @@ export function RecipeEditPage() {
         {error && <p className="error">{error}</p>}
 
         <div className="form__actions">
-          <Link to={back} className="button">
+          <button type="button" className="button" onClick={cancel}>
             Abbrechen
-          </Link>
+          </button>
           <button type="submit" className="button button--primary" disabled={busy || !form.name.trim()}>
             {busy ? 'Speichern …' : 'Speichern'}
           </button>

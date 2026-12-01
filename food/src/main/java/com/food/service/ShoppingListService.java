@@ -127,7 +127,10 @@ public class ShoppingListService {
 		return toDto(list);
 	}
 
-	/** Setzt alle Zutaten eines Rezepts auf die Liste, bei Bedarf auf andere Portionen umgerechnet. */
+	/**
+	 * Setzt die Zutaten eines Rezepts auf die Liste (alle oder nur die ausgewählten), bei Bedarf auf andere Portionen
+	 * umgerechnet.
+	 */
 	public ListDto addRecipe(Long listId, AddRecipeRequest request, String user) {
 		ShoppingList list = find(listId);
 		Recipe recipe = recipes.findById(request.recipeId())
@@ -136,7 +139,12 @@ public class ShoppingListService {
 		if (request.servings() != null && recipe.getServings() != null && recipe.getServings() > 0) {
 			factor = request.servings() / (double) recipe.getServings();
 		}
-		for (Ingredient ingredient : recipe.getIngredients()) {
+		List<Ingredient> all = recipe.getIngredients();
+		for (int i = 0; i < all.size(); i++) {
+			if (request.ingredients() != null && !request.ingredients().contains(i)) {
+				continue;
+			}
+			Ingredient ingredient = all.get(i);
 			Double amount = ingredient.getAmount() == null ? null : ingredient.getAmount() * factor;
 			ShoppingItem item = newItem(list, ingredient.getName(), Quantities.format(amount, ingredient.getUnit()), user);
 			item.setFromRecipe(recipe.getName());

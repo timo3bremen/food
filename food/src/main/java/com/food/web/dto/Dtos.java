@@ -47,8 +47,14 @@ public final class Dtos {
 	public record ItemPatch(@Size(min = 1, max = 200) String name, @Size(max = 100) String quantity, Boolean checked) {
 	}
 
-	/** Zutaten eines Rezepts auf die Liste setzen, optional umgerechnet auf andere Portionen. */
-	public record AddRecipeRequest(@NotNull Long recipeId, @Positive @Max(1000) Integer servings) {
+	/**
+	 * Zutaten eines Rezepts auf die Liste setzen, optional umgerechnet auf andere Portionen.
+	 * {@code ingredients}: Positionen (ab 0) der gewünschten Zutaten im Rezept; fehlt sie, kommen alle Zutaten auf die Liste.
+	 */
+	public record AddRecipeRequest(
+			@NotNull Long recipeId,
+			@Positive @Max(1000) Integer servings,
+			@Size(max = 1000) List<@NotNull @PositiveOrZero Integer> ingredients) {
 	}
 
 	// ---------- Rezepte ----------

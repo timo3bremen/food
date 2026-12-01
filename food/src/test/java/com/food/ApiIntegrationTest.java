@@ -134,6 +134,13 @@ class ApiIntegrationTest {
 				.containsExactly("Mehl|375 g", "Milch|0,75 l", "Eier|4,5", "Salz|null");
 		assertThat(items(list)).allSatisfy(i -> assertThat(i).containsEntry("fromRecipe", "Pfannkuchen"));
 
+		// Nur ausgewählte Zutaten (Mehl und Eier), Positionen außerhalb des Rezepts werden ignoriert
+		long otherListId = id(post(token, "/api/lists", Map.of("name", "Nur einzelne")));
+		Map<String, Object> partial = post(token, "/api/lists/" + otherListId + "/recipes",
+				Map.of("recipeId", recipeId, "ingredients", List.of(0, 2, 99)));
+		assertThat(items(partial)).extracting(i -> i.get("name") + "|" + i.get("quantity"))
+				.containsExactly("Mehl|250 g", "Eier|3");
+
 		// Rezept ändern
 		Map<String, Object> updated = client.put().uri("/api/recipes/{id}", recipeId)
 				.header(HttpHeaders.AUTHORIZATION, bearer(token))

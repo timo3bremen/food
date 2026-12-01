@@ -566,6 +566,41 @@ textarea {
   text-align: right;
 }
 
+.ingredients__hint {
+  margin: 0 0 0.4rem;
+  font-size: 0.9rem;
+}
+
+.ingredients--selectable li {
+  padding: 0;
+}
+
+.ingredients__row {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0;
+  cursor: pointer;
+}
+
+.ingredients__row input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.ingredients__row--off {
+  color: var(--muted);
+}
+
+.ingredients__row--off span:last-child {
+  text-decoration: line-through;
+}
+
 .steps {
   margin: 0;
   padding-left: 1.4rem;

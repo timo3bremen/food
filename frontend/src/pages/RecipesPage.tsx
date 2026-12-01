@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api'
 import { useLiveEvents } from '../live'
+import { hasDraft } from '../recipeDraft'
 import { useLoad } from '../useLoad'
 
 export function RecipesPage() {
@@ -23,6 +24,12 @@ export function RecipesPage() {
           + Neues Rezept
         </Link>
       </header>
+
+      {hasDraft(null) && (
+        <p className="notice">
+          Du hast ein angefangenes Rezept. <Link to="/recipes/new">Weiter bearbeiten</Link>
+        </p>
+      )}
 
       {recipes && recipes.length > 0 && (
         <input

@@ -9,12 +9,14 @@ interface Props {
   recipeId?: number
   /** Vorauswahl Portionen (z. B. die im Rezept gerade eingestellten). */
   servings?: number | null
+  /** Nur diese Zutaten (Positionen im Rezept); fehlt = alle. */
+  ingredients?: number[] | null
   onClose: () => void
   onDone: (listId: number) => void
 }
 
 /** Zutaten eines Rezepts auf eine Einkaufsliste setzen. */
-export function RecipeToListDialog({ listId, recipeId, servings, onClose, onDone }: Props) {
+export function RecipeToListDialog({ listId, recipeId, servings, ingredients, onClose, onDone }: Props) {
   const [lists, setLists] = useState<ListSummary[] | null>(null)
   const [recipes, setRecipes] = useState<RecipeSummary[] | null>(null)
   const [selectedList, setSelectedList] = useState<number | null>(listId ?? null)
@@ -43,7 +45,8 @@ export function RecipeToListDialog({ listId, recipeId, servings, onClose, onDone
     setError(null)
     try {
       const n = Number(portions)
-      await api.addRecipeToList(selectedList, selectedRecipe, portions && n > 0 ? Math.round(n) : null)
+      await api.addRecipeToList(selectedList, selectedRecipe, portions && n > 0 ? Math.round(n) : null,
+        selectedRecipe === recipeId ? (ingredients ?? null) : null)
       onDone(selectedList)
     } catch (err) {
       setError((err as Error).message)
