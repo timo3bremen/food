@@ -21,6 +21,9 @@ public class Ingredient {
 	/** Menge für die im Rezept angegebene Portionenzahl, wird beim Umrechnen skaliert. */
 	private Double amount;
 
+	/** Obergrenze bei Spannen ("1,5–2 EL"), sonst null. Wird wie {@code amount} skaliert. */
+	private Double amountMax;
+
 	@Column(length = 50)
 	private String unit;
 }

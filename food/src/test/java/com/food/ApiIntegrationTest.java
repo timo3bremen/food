@@ -120,10 +120,14 @@ class ApiIntegrationTest {
 						Map.of("name", "Mehl", "amount", 250, "unit", "g"),
 						Map.of("name", "Milch", "amount", 0.5, "unit", "l"),
 						Map.of("name", "Eier", "amount", 3),
-						Map.of("name", "Salz"))));
+						Map.of("name", "Salz"),
+						Map.of("name", "Zucker", "amount", 1.5, "amountMax", 2, "unit", "EL"),
+						// keine echte Spanne: Obergrenze fällt weg
+						Map.of("name", "Butter", "amount", 20, "amountMax", 10, "unit", "g"))));
 		long recipeId = id(recipe);
 		assertThat(recipe).containsEntry("createdBy", "tester");
-		assertThat((List<?>) recipe.get("ingredients")).hasSize(4);
+		assertThat((List<Map<String, Object>>) recipe.get("ingredients")).hasSize(6)
+				.extracting(i -> i.get("amountMax")).containsExactly(null, null, null, null, 2.0, null);
 
 		long listId = id(post(token, "/api/lists", Map.of("name", "Einkauf")));
 
@@ -131,7 +135,7 @@ class ApiIntegrationTest {
 		Map<String, Object> list = post(token, "/api/lists/" + listId + "/recipes",
 				Map.of("recipeId", recipeId, "servings", 3));
 		assertThat(items(list)).extracting(i -> i.get("name") + "|" + i.get("quantity"))
-				.containsExactly("Mehl|375 g", "Milch|0,75 l", "Eier|4,5", "Salz|null");
+				.containsExactly("Mehl|375 g", "Milch|0,75 l", "Eier|4,5", "Salz|null", "Zucker|2,25–3 EL", "Butter|30 g");
 		assertThat(items(list)).allSatisfy(i -> assertThat(i).containsEntry("fromRecipe", "Pfannkuchen"));
 
 		// Nur ausgewählte Zutaten (Mehl und Eier), Positionen außerhalb des Rezepts werden ignoriert

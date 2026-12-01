@@ -85,6 +85,8 @@ public final class Dtos {
 	public record IngredientDto(
 			@NotBlank @Size(max = 200) String name,
 			@PositiveOrZero Double amount,
+			/** Obergrenze bei Spannen ("1,5–2 EL"), sonst null. */
+			@PositiveOrZero Double amountMax,
 			@Size(max = 50) String unit) {
 	}
 

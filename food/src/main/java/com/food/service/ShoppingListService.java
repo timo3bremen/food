@@ -146,7 +146,9 @@ public class ShoppingListService {
 			}
 			Ingredient ingredient = all.get(i);
 			Double amount = ingredient.getAmount() == null ? null : ingredient.getAmount() * factor;
-			ShoppingItem item = newItem(list, ingredient.getName(), Quantities.format(amount, ingredient.getUnit()), user);
+			Double amountMax = ingredient.getAmountMax() == null ? null : ingredient.getAmountMax() * factor;
+			ShoppingItem item = newItem(list, ingredient.getName(),
+					Quantities.format(amount, amountMax, ingredient.getUnit()), user);
 			item.setFromRecipe(recipe.getName());
 		}
 		changed(list, user);

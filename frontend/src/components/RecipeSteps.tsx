@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { stripBullet } from '../ingredients'
 
-/** Schritte: getrennt durch Leerzeilen, sonst eine Zeile pro Schritt. */
+/** Schritte: getrennt durch Leerzeilen, sonst eine Zeile pro Schritt. Aufzählungszeichen ("- ") fallen weg. */
 function splitSteps(instructions: string): string[] {
   const separator = /\n\s*\n/.test(instructions) ? /\n\s*\n/ : /\n/
   return instructions
     .split(separator)
-    .map((s) => s.trim())
+    .map(stripBullet)
     .filter(Boolean)
 }
 

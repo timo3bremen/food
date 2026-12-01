@@ -17,11 +17,36 @@ const UNIT_LOOKUP = new Map(UNITS.map((u) => [u.toLowerCase(), u]))
 
 const FRACTIONS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 }
 
-/** Zahl am Zeilenanfang mit Leerzeichen danach: "2 ", "1,5 ", "1/2 ", "½ ", "1 ½ " ("7up" bleibt ein Name). */
-const AMOUNT = /^(\d+(?:[.,]\d+)?(?:\s*[½¼¾⅓⅔])?|\d+\s*\/\s*\d+|[½¼¾⅓⅔])\s+/
+/** Eine Zahl: "2", "1,5", "1.5", "1/2", "½", "1 ½" */
+const NUMBER = String.raw`\d+(?:[.,]\d+)?(?:\s*[½¼¾⅓⅔])?|\d+\s*\/\s*\d+|[½¼¾⅓⅔]`
 
-/** Zahl direkt mit Einheit: "500g Mehl", "1,5l Milch" */
-const AMOUNT_WITH_UNIT = /^(\d+(?:[.,]\d+)?)([a-zA-ZäöüÄÖÜ.]+)\s+(.+)$/
+/** Trenner bei Spannen: "1,5 - 2", "1,5–2", "2 bis 3" */
+const RANGE = String.raw`\s*[-–—]\s*|\s+bis\s+`
+
+/**
+ * Menge am Zeilenanfang mit Leerzeichen danach, optional als Spanne:
+ * "2 ", "1,5 ", "1/2 ", "1 ½ ", "1,5 - 2 ", "2–3 " ("7up" bleibt ein Name).
+ */
+const AMOUNT = new RegExp(String.raw`^(${NUMBER})(?:(?:${RANGE})(${NUMBER}))?\s+`)
+
+/** Zahl direkt mit Einheit: "500g Mehl", "1,5l Milch", "1-2EL Öl" */
+const AMOUNT_WITH_UNIT = /^(\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d+(?:[.,]\d+)?))?([a-zA-ZäöüÄÖÜ.]+)\s+(.+)$/
+
+/**
+ * Aufzählungszeichen am Zeilenanfang ("- ", ". ", "• ", "* ", "– "), auch mehrere hintereinander.
+ * Ein Punkt direkt vor einer Ziffer bleibt stehen (".5 l").
+ */
+const BULLET = /^(?:(?:[-–—*•·▪◦‣>]|\.(?!\d))\s*)+/
+
+/** Text ohne Aufzählungszeichen am Anfang. */
+export function stripBullet(text: string): string {
+  return text.trim().replace(BULLET, '').trim()
+}
+
+/** Obergrenze nur bei echter Spanne behalten ("2–3"; "2–2" und "3–2" werden zu einer einfachen Menge). */
+function rangeMax(amount: number | null, max: number | null): number | null {
+  return amount != null && max != null && max > amount ? max : null
+}
 
 function parseAmount(text: string): number | null {
   const t = text.replace(/\s/g, '')
@@ -37,18 +62,27 @@ function parseAmount(text: string): number | null {
 }
 
 export function parseIngredient(line: string): Ingredient | null {
-  let rest = line.trim().replace(/^[-*•]\s*/, '')
+  let rest = stripBullet(line)
   if (!rest) return null
+  const original = rest
 
   const glued = rest.match(AMOUNT_WITH_UNIT)
-  if (glued && UNIT_LOOKUP.has(glued[2].toLowerCase())) {
-    return { name: glued[3].trim(), amount: parseAmount(glued[1]), unit: UNIT_LOOKUP.get(glued[2].toLowerCase())! }
+  if (glued && UNIT_LOOKUP.has(glued[3].toLowerCase())) {
+    const amount = parseAmount(glued[1])
+    return {
+      name: glued[4].trim(),
+      amount,
+      amountMax: rangeMax(amount, glued[2] ? parseAmount(glued[2]) : null),
+      unit: UNIT_LOOKUP.get(glued[3].toLowerCase())!,
+    }
   }
 
   let amount: number | null = null
+  let amountMax: number | null = null
   const a = rest.match(AMOUNT)
   if (a) {
     amount = parseAmount(a[1])
+    amountMax = rangeMax(amount, a[2] ? parseAmount(a[2]) : null)
     rest = rest.slice(a[0].length)
   }
 
@@ -62,9 +96,9 @@ export function parseIngredient(line: string): Ingredient | null {
   const name = rest.trim()
   if (!name) {
     // Nur "500 g" ohne Namen: als Name übernehmen statt zu verwerfen.
-    return { name: line.trim(), amount: null, unit: null }
+    return { name: original, amount: null, amountMax: null, unit: null }
   }
-  return { name, amount, unit }
+  return { name, amount, amountMax, unit }
 }
 
 export function parseIngredients(text: string): Ingredient[] {
@@ -78,10 +112,14 @@ export function formatAmount(amount: number): string {
   return amount.toLocaleString('de-DE', { maximumFractionDigits: 2 })
 }
 
-/** "500 g", "2", "" */
+/** "500 g", "1,5–2 EL", "2", "" */
 export function formatQuantity(i: Ingredient, factor = 1): string {
   const parts: string[] = []
-  if (i.amount != null) parts.push(formatAmount(i.amount * factor))
+  if (i.amount != null) {
+    const min = formatAmount(i.amount * factor)
+    const max = i.amountMax != null ? formatAmount(i.amountMax * factor) : min
+    parts.push(max === min ? min : `${min}–${max}`)
+  }
   if (i.unit) parts.push(i.unit)
   return parts.join(' ')
 }

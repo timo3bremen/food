@@ -74,7 +74,9 @@ public class RecipeService {
 		recipe.getIngredients().clear();
 		if (r.ingredients() != null) {
 			for (IngredientDto i : r.ingredients()) {
-				recipe.getIngredients().add(new Ingredient(i.name().trim(), i.amount(), blankToNull(i.unit())));
+				// Obergrenze nur bei echter Spanne ("2–3"), "2–2" oder "3–2" wird zu einer einfachen Menge.
+				Double max = i.amount() != null && i.amountMax() != null && i.amountMax() > i.amount() ? i.amountMax() : null;
+				recipe.getIngredients().add(new Ingredient(i.name().trim(), i.amount(), max, blankToNull(i.unit())));
 			}
 		}
 	}
@@ -90,7 +92,7 @@ public class RecipeService {
 	private RecipeDto toDto(Recipe r) {
 		return new RecipeDto(r.getId(), r.getName(), r.getDescription(), r.getServings(), r.getPrepMinutes(),
 				r.getInstructions(), r.getSourceUrl(),
-				r.getIngredients().stream().map(i -> new IngredientDto(i.getName(), i.getAmount(), i.getUnit())).toList(),
+				r.getIngredients().stream().map(i -> new IngredientDto(i.getName(), i.getAmount(), i.getAmountMax(), i.getUnit())).toList(),
 				r.getCreatedBy(), r.getCreatedAt(), r.getUpdatedAt());
 	}
 }

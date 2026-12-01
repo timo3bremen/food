@@ -9,8 +9,12 @@ final class Quantities {
 	private Quantities() {
 	}
 
-	static String format(Double amount, String unit) {
+	/** "500 g", "1,5–2 EL", "2", "Prise" oder null. {@code amountMax} nur bei Spannen. */
+	static String format(Double amount, Double amountMax, String unit) {
 		String a = amount == null ? null : formatAmount(amount);
+		if (a != null && amountMax != null && !formatAmount(amountMax).equals(a)) {
+			a = a + "–" + formatAmount(amountMax);
+		}
 		String u = unit == null || unit.isBlank() ? null : unit.trim();
 		if (a == null) {
 			return u;

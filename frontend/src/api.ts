@@ -34,6 +34,8 @@ export interface ShoppingList {
 export interface Ingredient {
   name: string
   amount: number | null
+  /** Obergrenze bei Spannen ("1,5–2 EL"), sonst null. */
+  amountMax: number | null
   unit: string | null
 }
 
